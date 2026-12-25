@@ -1,5 +1,8 @@
 <p align="center">
-  <img src="docs/preview_showcase.png" width="100%" alt="夏日柠檬汐键盘桌宠 · 6套手绘动态表情、全局键鼠实时同步、组合键气泡与双臂2D IK零穿模">
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/preview_showcase.png">
+  <img src="docs/cover.webp" width="100%" alt="夏日柠檬汐键盘桌宠 · 6套手绘动态表情、全局键鼠实时同步、组合键气泡与双臂2D IK零穿模">
+</picture>
 </p>
 
 <h3 align="center">Cielle Lemon Pet · 夏日柠檬汐键盘桌宠</h3>
