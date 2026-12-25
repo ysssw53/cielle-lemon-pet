@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+build/
+dist/
+*.spec
+*.bak
+*.backup*.py
+*.psd
+*.mp4
+*.zip
+pet_test_render.png
+.vscode/
+.idea/
