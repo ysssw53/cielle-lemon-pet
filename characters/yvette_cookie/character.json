@@ -1,0 +1,315 @@
+{
+  "id": "yvette_cookie",
+  "name": "熊熊曲奇伊薇特（Yvette）",
+  "game": "卡拉彼丘",
+  "version": "1.0.0",
+  "canvas_size": 1024,
+  "icon": "icon.png",
+  "theme": {
+    "bubble_outline": [
+      20,
+      62,
+      118
+    ],
+    "bubble_ring": [
+      76,
+      198,
+      255
+    ],
+    "bubble_bg": [
+      232,
+      248,
+      255
+    ],
+    "bubble_text": [
+      24,
+      96,
+      184
+    ],
+    "key_glow_outer": [
+      72,
+      214,
+      255
+    ],
+    "key_glow_inner": [
+      210,
+      248,
+      255
+    ]
+  },
+  "layers": {
+    "hair_back": "01_hair_back.png",
+    "body": "04_body.png",
+    "desk_kb": "05_desk_kb.png",
+    "mouse": "06_mouse.png",
+    "arm_mouse": "07_arm_mouse.png",
+    "arm_kb": "08_arm_kb.png",
+    "arm_kb_down": "08_arm_kb_down.png",
+    "face": "10_face.png",
+    "eye_l_white": "11_eye_l_white.png",
+    "eye_r_white": "12_eye_r_white.png",
+    "eye_l_pupil": "13_eye_l_pupil.png",
+    "eye_r_pupil": "14_eye_r_pupil.png",
+    "eye_l_lash": "15_eye_l_lash.png",
+    "eye_r_lash": "16_eye_r_lash.png",
+    "brow_l": "17_brow_l.png",
+    "brow_r": "18_brow_r.png",
+    "mouth_smile": "20_mouth_smile.png",
+    "hair_front": "23_hair_front.png",
+    "ear_l": "24_ear_l.png",
+    "ear_r": "25_ear_r.png"
+  },
+  "arm_kb_trim_y": null,
+  "rig": {
+    "head_pivot": [
+      529.0,
+      487.9
+    ],
+    "body_pivot": [
+      517.5,
+      666.5
+    ],
+    "mouse_pivot": [
+      300.5,
+      815.0
+    ],
+    "eye_l_pivot": [
+      419.5,
+      490.0
+    ],
+    "eye_r_pivot": [
+      605.0,
+      490.0
+    ],
+    "brow_l_pivot": [
+      406.0,
+      396.5
+    ],
+    "brow_r_pivot": [
+      605.0,
+      393.5
+    ],
+    "mouth_pivot": [
+      511.5,
+      550.0
+    ],
+    "accessory_pivot": [
+      510.0,
+      215.0
+    ],
+    "ear_l_pivot": [
+      353.5,
+      187.3
+    ],
+    "ear_r_pivot": [
+      719.6,
+      185.7
+    ],
+    "sleepy_bubble_pivot": [
+      485.8,
+      528.7
+    ],
+    "left_arm_ik": {
+      "shoulder": [
+        436.0,
+        646.0
+      ],
+      "hand": [
+        312.0,
+        756.0
+      ],
+      "thickness_scale": 1.0,
+      "mouse_range": [
+        19.0,
+        13.0
+      ],
+      "bend_arm": true,
+      "cuff_t": 0.27,
+      "wrist_t": 0.78
+    },
+    "right_arm_ik": {
+      "shoulder": [
+        606.0,
+        642.0
+      ],
+      "hand": [
+        717.7,
+        767.3
+      ],
+      "paw_rest": [
+        695.0,
+        795.0
+      ],
+      "bend_arm": true,
+      "cuff_t": 0.27,
+      "wrist_t": 0.78
+    }
+  },
+  "behavior": {
+    "hood_sway": false,
+    "default_weight": 0.5,
+    "default_duration": 8.0,
+    "idle_sleepy_seconds": 45.0,
+    "heat_expr": "teary",
+    "heat_latch": true,
+    "heat_threshold": 0.72,
+    "heat_max_duration": 15.0,
+    "heat_cooldown": 25.0,
+    "kb_arm_retract_seconds": 10.0
+  },
+  "expressions": [
+    {
+      "id": "sleepy",
+      "label": "😴 困困打瞌睡 + 呼吸鼻涕泡",
+      "hotkey_digit": "1",
+      "mode": "replace_eyes",
+      "weight": 0.1,
+      "duration": 6.0,
+      "face_file": "expr_sleepy_face.png",
+      "bubble_file": "expr_sleepy_bubble.png"
+    },
+    {
+      "id": "blush",
+      "label": "😳 害羞斜眼脸红",
+      "hotkey_digit": "2",
+      "mode": "overlay",
+      "weight": 0.1,
+      "duration": 6.0,
+      "parts_file": "expr_blush_parts.png"
+    },
+    {
+      "id": "teary",
+      "label": "🥺 水汪汪委屈含泪",
+      "hotkey_digit": "3",
+      "mode": "replace_eyes",
+      "weight": 0.1,
+      "duration": 6.0,
+      "face_file": "expr_teary.png"
+    },
+    {
+      "id": "cry",
+      "label": "😭 > < 委屈哭哭",
+      "hotkey_digit": "4",
+      "mode": "replace_eyes",
+      "weight": 0.1,
+      "duration": 6.0,
+      "face_file": "expr_cry.png"
+    },
+    {
+      "id": "hongwen",
+      "label": "🔥 气鼓鼓红温冒热气",
+      "hotkey_digit": "5",
+      "mode": "overlay",
+      "weight": 0.1,
+      "duration": 6.0,
+      "parts_file": "expr_hongwen_parts.png",
+      "fx_file": "expr_hongwen_fx.png"
+    }
+  ],
+  "key_positions": {
+    "Z": [
+      752,
+      750
+    ],
+    "X": [
+      704,
+      748
+    ],
+    "C": [
+      657,
+      747
+    ],
+    "V": [
+      610,
+      745
+    ],
+    "B": [
+      563,
+      744
+    ],
+    "A": [
+      743,
+      790
+    ],
+    "S": [
+      695,
+      788
+    ],
+    "D": [
+      647,
+      786
+    ],
+    "F": [
+      600,
+      784
+    ],
+    "G": [
+      553,
+      781
+    ],
+    "Q": [
+      734,
+      829
+    ],
+    "W": [
+      686,
+      827
+    ],
+    "E": [
+      638,
+      825
+    ],
+    "R": [
+      590,
+      823
+    ],
+    "T": [
+      543,
+      821
+    ],
+    "1": [
+      723,
+      870
+    ],
+    "2": [
+      676,
+      868
+    ],
+    "3": [
+      628,
+      866
+    ],
+    "4": [
+      580,
+      864
+    ],
+    "5": [
+      532,
+      862
+    ],
+    "Shift": [
+      800,
+      794
+    ],
+    "Ctrl": [
+      808,
+      753
+    ],
+    "Space": [
+      657,
+      741
+    ],
+    "Alt": [
+      704,
+      744
+    ],
+    "Tab": [
+      776,
+      829
+    ],
+    "Esc": [
+      765,
+      870
+    ]
+  }
+}

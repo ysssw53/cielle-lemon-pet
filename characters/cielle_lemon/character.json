@@ -1,0 +1,118 @@
+{
+  "id": "cielle_lemon",
+  "name": "夏日柠檬汐（Cielle）",
+  "game": "卡拉彼丘",
+  "version": "1.0.0",
+  "canvas_size": 1024,
+  "icon": "icon.png",
+  "theme": {
+    "bubble_outline": [82, 43, 36],
+    "bubble_ring": [255, 212, 71],
+    "bubble_bg": [255, 251, 232],
+    "bubble_text": [242, 134, 48],
+    "key_glow_outer": [255, 224, 58],
+    "key_glow_inner": [255, 248, 160]
+  },
+  "layers": {
+    "hair_back": "01_hair_back.png",
+    "body": "04_body.png",
+    "desk_kb": "05_desk_kb.png",
+    "mouse": "06_mouse.png",
+    "arm_mouse": "07_arm_mouse.png",
+    "arm_kb": "08_arm_kb.png",
+    "sleeves_front": "09_sleeves_front.png",
+    "face": "10_face.png",
+    "eye_l_white": "11_eye_l_white.png",
+    "eye_r_white": "12_eye_r_white.png",
+    "eye_l_pupil": "13_eye_l_pupil.png",
+    "eye_r_pupil": "14_eye_r_pupil.png",
+    "eye_l_lash": "15_eye_l_lash.png",
+    "eye_r_lash": "16_eye_r_lash.png",
+    "brow_l": "17_brow_l.png",
+    "brow_r": "18_brow_r.png",
+    "mouth_smile": "20_mouth_smile.png",
+    "hair_front": "23_hair_front.png",
+    "head_accessory": "24_lemon_sunglasses.png"
+  },
+  "arm_kb_trim_y": 725,
+  "rig": {
+    "head_pivot": [512.0, 520.0],
+    "body_pivot": [520.0, 810.0],
+    "mouse_pivot": [272.0, 872.0],
+    "eye_l_pivot": [406.0, 504.0],
+    "eye_r_pivot": [612.0, 498.0],
+    "brow_l_pivot": [400.0, 375.0],
+    "brow_r_pivot": [610.0, 355.0],
+    "mouth_pivot": [508.0, 592.0],
+    "accessory_pivot": [510.0, 215.0],
+    "sleepy_bubble_pivot": [480.0, 560.0],
+    "left_arm_ik": {
+      "shoulder": [400.0, 746.0],
+      "hand": [272.0, 845.0],
+      "thickness_scale": 1.04,
+      "mouse_range": [22.0, 14.0]
+    },
+    "right_arm_ik": {
+      "shoulder": [676.0, 752.0],
+      "hand": [608.0, 882.0],
+      "paw_rest": [602.0, 882.0]
+    }
+  },
+  "behavior": {
+    "default_weight": 0.50,
+    "default_duration": 8.0,
+    "idle_sleepy_seconds": 45.0,
+    "hongwen_heat_threshold": 0.72,
+    "hongwen_max_duration": 20.0,
+    "hongwen_cooldown": 30.0
+  },
+  "expressions": [
+    {
+      "id": "sleepy",
+      "label": "😴 困困打瞌睡 + 呼吸鼻涕泡",
+      "hotkey_digit": "1",
+      "mode": "replace_eyes",
+      "weight": 0.10,
+      "duration": 6.0,
+      "face_file": "expr_sleepy_face.png",
+      "bubble_file": "expr_sleepy_bubble.png"
+    },
+    {
+      "id": "blush",
+      "label": "😳 害羞斜眼脸红",
+      "hotkey_digit": "2",
+      "mode": "overlay",
+      "weight": 0.10,
+      "duration": 6.0,
+      "parts_file": "expr_blush_parts.png"
+    },
+    {
+      "id": "teary",
+      "label": "🥺 水汪汪委屈含泪",
+      "hotkey_digit": "3",
+      "mode": "replace_eyes",
+      "weight": 0.10,
+      "duration": 6.0,
+      "face_file": "expr_teary.png"
+    },
+    {
+      "id": "cry",
+      "label": "😭 > < 瀑布大哭",
+      "hotkey_digit": "4",
+      "mode": "replace_eyes",
+      "weight": 0.10,
+      "duration": 6.0,
+      "face_file": "expr_cry.png"
+    },
+    {
+      "id": "hongwen",
+      "label": "🔥 气鼓鼓红温冒热气",
+      "hotkey_digit": "5",
+      "mode": "overlay",
+      "weight": 0.10,
+      "duration": 6.0,
+      "parts_file": "expr_hongwen_parts.png",
+      "fx_file": "expr_hongwen_fx.png"
+    }
+  ]
+}
