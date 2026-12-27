@@ -5,19 +5,26 @@ import math
 import time
 import random
 import ctypes
+import shutil
+import zipfile
+import tempfile
 import threading
 from ctypes import wintypes
 
 from PyQt6.QtCore import Qt, QTimer, QPoint, QPointF, QRectF, QLocale
 from PyQt6.QtGui import (
     QPixmap, QImage, QBitmap, QRegion, QPainter, QColor, QPen, QBrush,
-    QFont, QFontMetricsF, QPainterPath, QAction, QIcon, QTransform
+    QFont, QFontMetricsF, QPainterPath, QAction, QIcon, QTransform, QPolygonF
 )
 from PyQt6.QtWidgets import (
     QApplication, QWidget, QMenu, QSystemTrayIcon,
     QDialog, QVBoxLayout, QHBoxLayout, QFormLayout, QLabel,
-    QDoubleSpinBox, QPushButton, QGroupBox
+    QDoubleSpinBox, QPushButton, QGroupBox, QFileDialog, QMessageBox
 )
+
+ENGINE_VERSION = "v2.1"
+IS_FROZEN = bool(getattr(sys, "frozen", False))
+RUNTIME_TAG = f"StrinovaPet {ENGINE_VERSION} · {'正式 EXE 版' if IS_FROZEN else '源码调试版'}"
 
 # ---------------------------------------------------------------------------
 # Paths (supports both source .py and PyInstaller frozen .exe!)
@@ -546,6 +553,9 @@ class CharacterPack:
         self.l_thickness = float(lik.get("thickness_scale", 1.04))
         self.mouse_range = tuple(float(v) for v in lik.get("mouse_range", [22.0, 14.0]))
         self.l_bend_arm = bool(lik.get("bend_arm", False))
+        self.l_mesh_arm = bool(lik.get("mesh_arm", False))
+        self.l_tri_mesh_arm = bool(lik.get("tri_mesh_arm", False))
+        self.l_tri_grid = tuple(max(1, int(v)) for v in lik.get("tri_grid", [6, 2])[:2])
         self.l_cuff_t = float(lik.get("cuff_t", 0.27))
         self.l_wrist_t = float(lik.get("wrist_t", 0.78))
 
@@ -554,6 +564,9 @@ class CharacterPack:
         self.r_hand = tuple(float(v) for v in rik.get("hand", [608.0, 882.0]))
         self.r_paw_rest = tuple(float(v) for v in rik.get("paw_rest", [602.0, 882.0]))
         self.r_bend_arm = bool(rik.get("bend_arm", False))
+        self.r_mesh_arm = bool(rik.get("mesh_arm", False))
+        self.r_tri_mesh_arm = bool(rik.get("tri_mesh_arm", False))
+        self.r_tri_grid = tuple(max(1, int(v)) for v in rik.get("tri_grid", [6, 2])[:2])
         self.r_cuff_t = float(rik.get("cuff_t", 0.27))
         self.r_wrist_t = float(rik.get("wrist_t", 0.78))
 
@@ -1100,6 +1113,60 @@ class GenericPetWindow(QWidget):
         except Exception:
             pass
 
+    def import_character_pack_dialog(self):
+        """Import a lightweight character expansion pack (.zip) safely and hot-switch to it."""
+        zip_path, _ = QFileDialog.getOpenFileName(
+            None, "选择轻量角色扩展包 (.zip)", APP_DIR, "角色扩展包 (*.zip)"
+        )
+        if not zip_path:
+            return
+        try:
+            cid, cname = self.import_character_zip(zip_path)
+            self.switch_character(cid)
+            QMessageBox.information(
+                None, "角色导入成功",
+                f"已成功导入并切换到新角色：\n{cname} ({cid})\n\n以后可在右键「👗 切换角色」菜单随时切换！"
+            )
+        except Exception as e:
+            QMessageBox.warning(None, "导入失败", f"无法导入该角色扩展包：\n{e}")
+
+    def import_character_zip(self, zip_path: str):
+        """Extract a character .zip safely (Zip-Slip protected) into characters/<id>/."""
+        with tempfile.TemporaryDirectory(prefix="strinova_imp_") as tmp:
+            with zipfile.ZipFile(zip_path, "r") as zf:
+                for info in zf.infolist():
+                    norm = os.path.normpath(info.filename).replace("\\", "/")
+                    if norm.startswith("..") or norm.startswith("/") or ":" in norm:
+                        raise ValueError(f"压缩包包含非法路径：{info.filename}")
+                zf.extractall(tmp)
+
+            # Locate character.json either at root or one folder deep
+            found_dir = None
+            if os.path.isfile(os.path.join(tmp, "character.json")):
+                found_dir = tmp
+            else:
+                for entry in os.listdir(tmp):
+                    cand = os.path.join(tmp, entry)
+                    if os.path.isdir(cand) and os.path.isfile(os.path.join(cand, "character.json")):
+                        found_dir = cand
+                        break
+            if not found_dir:
+                raise ValueError("压缩包内未找到 character.json，请确认是否为有效的角色扩展包。")
+
+            with open(os.path.join(found_dir, "character.json"), "r", encoding="utf-8") as f:
+                cfg = json.load(f)
+            cid = str(cfg.get("id") or os.path.basename(found_dir)).strip()
+            if not cid or any(c in cid for c in r'\/:*?"<>|'):
+                raise ValueError(f"角色 ID 不合法：{cid}")
+            cname = str(cfg.get("name") or cid)
+
+            os.makedirs(CHARACTERS_DIR, exist_ok=True)
+            dst_dir = os.path.join(CHARACTERS_DIR, cid)
+            if os.path.isdir(dst_dir):
+                shutil.rmtree(dst_dir)
+            shutil.copytree(found_dir, dst_dir)
+            return cid, cname
+
     def _rebuild_mipmaps(self, render_res: int):
         canvas_sz = self.pack.canvas_size
         render_res = int(clamp(render_res, 240, 1024))
@@ -1120,14 +1187,14 @@ class GenericPetWindow(QWidget):
             else:
                 self.layers[key] = (QPixmap.fromImage(img), rect)
 
-        # Pre-align continuous Live2D-style mesh-bend arms if enabled in character.json
+        # Pre-align continuous Live2D-style bend/mesh/trimesh arms if enabled in character.json
         self.bend_arm_l = None
         self.bend_arm_r = None
-        if self.pack.l_bend_arm and "arm_mouse" in self.pack.raw_layers:
+        if (self.pack.l_bend_arm or self.pack.l_mesh_arm or self.pack.l_tri_mesh_arm) and "arm_mouse" in self.pack.raw_layers:
             img_l, rect_l = self.pack.raw_layers["arm_mouse"]
             self.bend_arm_l = self._prepare_bend_arm(img_l, rect_l, self.pack.l_shoulder, self.pack.l_hand, scale)
         r_key = "arm_kb_down" if "arm_kb_down" in self.pack.raw_layers else ("arm_kb" if "arm_kb" in self.pack.raw_layers else None)
-        if self.pack.r_bend_arm and r_key is not None:
+        if (self.pack.r_bend_arm or self.pack.r_mesh_arm or self.pack.r_tri_mesh_arm) and r_key is not None:
             img_r, rect_r = self.pack.raw_layers[r_key]
             self.bend_arm_r = self._prepare_bend_arm(img_r, rect_r, self.pack.r_shoulder, self.pack.r_hand, scale)
 
@@ -1215,6 +1282,12 @@ class GenericPetWindow(QWidget):
     def _build_menu(self) -> QMenu:
         menu = QMenu(self)
 
+        # Runtime & Version badge (distinguishes source debug vs packaged EXE at a glance!)
+        act_ver = QAction(f"{'🏷️' if IS_FROZEN else '🛠️'} {RUNTIME_TAG}", self)
+        act_ver.setEnabled(False)
+        menu.addAction(act_ver)
+        menu.addSeparator()
+
         # Dynamic Character Switcher submenu!
         self.available_chars = discover_characters()
         char_menu = menu.addMenu(f"👗 切换角色 ({self.pack.name})")
@@ -1224,6 +1297,9 @@ class GenericPetWindow(QWidget):
             act_c.triggered.connect(lambda _ch, target=cid: self.switch_character(target))
             char_menu.addAction(act_c)
         char_menu.addSeparator()
+        act_import = QAction("📦 导入角色扩展包 (.zip)...", self)
+        act_import.triggered.connect(self.import_character_pack_dialog)
+        char_menu.addAction(act_import)
         act_reload = QAction("🔄 热重载当前角色（调试改图必用）", self)
         act_reload.triggered.connect(self.reload_current_character)
         char_menu.addAction(act_reload)
@@ -1698,14 +1774,349 @@ class GenericPetWindow(QWidget):
         lp.translate(-sx, -sy)
         lp.drawImage(rect, img, QRectF(0, 0, img.width(), img.height()))
         lp.end()
+        # Tight-crop vertical alpha bounds in local space so 2D mesh quads stay compact (zero self-intersection!)
+        mask = buf.createAlphaMask()
+        bb = QRegion(QBitmap.fromImage(mask)).boundingRect()
+        if not bb.isEmpty():
+            y0_px = max(0, bb.top() - 2)
+            y1_px = min(pm_h, bb.bottom() + 3)
+        else:
+            y0_px, y1_px = 0, pm_h
+        y0_loc = y_min + y0_px * (loc_h / pm_h)
+        y1_loc = y_min + y1_px * (loc_h / pm_h)
         return {
             "pm": QPixmap.fromImage(buf),
             "x_min": x_min, "y_min": y_min,
             "loc_w": loc_w, "loc_h": loc_h,
             "pm_w": float(pm_w), "pm_h": float(pm_h),
+            "y0_px": float(y0_px), "y1_px": float(y1_px),
+            "y0_loc": y0_loc, "y1_loc": y1_loc,
             "L": L, "ang_rad": math.radians(ang_deg),
             "shoulder": (sx, sy),
         }
+
+    def _draw_affine_tri(self, p: QPainter, pm: QPixmap, s0, s1, s2, d0, d1, d2, dilate_px: float = 0.65):
+        """Pure-CPU 2D affine triangle rasterizer with 0.65px centroid dilation to eliminate AA seams."""
+        ax, ay = s1[0] - s0[0], s1[1] - s0[1]
+        bx, by = s2[0] - s0[0], s2[1] - s0[1]
+        det = ax * by - ay * bx
+        if abs(det) < 1e-6:
+            return
+        inv = 1.0 / det
+        dx1, dy1 = d1[0] - d0[0], d1[1] - d0[1]
+        dx2, dy2 = d2[0] - d0[0], d2[1] - d0[1]
+        m11 = (dx1 * by - dx2 * ay) * inv
+        m21 = (dx2 * ax - dx1 * bx) * inv
+        m12 = (dy1 * by - dy2 * ay) * inv
+        m22 = (dy2 * ax - dy1 * bx) * inv
+        m31 = d0[0] - m11 * s0[0] - m21 * s0[1]
+        m32 = d0[1] - m12 * s0[0] - m22 * s0[1]
+
+        # Dilate destination clip triangle outward from centroid by dilate_px to prevent seam cracks
+        cx = (d0[0] + d1[0] + d2[0]) / 3.0
+        cy = (d0[1] + d1[1] + d2[1]) / 3.0
+        pts = []
+        for dx, dy in (d0, d1, d2):
+            vx, vy = dx - cx, dy - cy
+            vl = max(1e-6, math.hypot(vx, vy))
+            pts.append(QPointF(dx + vx / vl * dilate_px, dy + vy / vl * dilate_px))
+
+        clip = QPainterPath()
+        clip.moveTo(pts[0])
+        clip.lineTo(pts[1])
+        clip.lineTo(pts[2])
+        clip.closeSubpath()
+
+        min_sx = max(0.0, min(s0[0], s1[0], s2[0]) - 2.0)
+        min_sy = max(0.0, min(s0[1], s1[1], s2[1]) - 2.0)
+        max_sx = min(float(pm.width()), max(s0[0], s1[0], s2[0]) + 2.0)
+        max_sy = min(float(pm.height()), max(s0[1], s1[1], s2[1]) + 2.0)
+        srect = QRectF(min_sx, min_sy, max(1.0, max_sx - min_sx), max(1.0, max_sy - min_sy))
+
+        p.save()
+        p.setClipPath(clip)
+        p.setTransform(QTransform(m11, m12, m21, m22, m31, m32), True)
+        p.drawPixmap(srect, pm, srect)
+        p.restore()
+
+    def _draw_trimesh_arm(self, p: QPainter, arm_data: dict, s_dx: float, s_dy: float,
+                          h_dx: float, h_dy: float, cuff_t: float = 0.27, wrist_t: float = 0.78,
+                          tri_grid=(6, 2)):
+        """
+        A-Tier Pure-CPU Localized Multi-Triangle Mesh Skinning (0 OpenGL, 0 Black-Box Risk):
+        - Shoulder puff sleeve (0..cuff_t): 1 rigid block locked to shoulder (0 triangles -> 0 double-ruffle!)
+        - Elbow fabric zone (cuff_t..wrist_t): nx x ny x 2 triangles (default 6x2 = 24 triangles) with
+          inner-elbow fold / outer-elbow volume arc + Jacobian-positive clamp + 0.65px anti-seam dilation!
+        - Paw (wrist_t..1.0): 1 rigid block smoothly following wrist angle (0 triangles -> 0 paw distortion!)
+        """
+        pm = arm_data["pm"]
+        x_min = arm_data["x_min"]
+        loc_w, pm_w = arm_data["loc_w"], arm_data["pm_w"]
+        y0_px, y1_px = arm_data["y0_px"], arm_data["y1_px"]
+        y0_loc, y1_loc = arm_data["y0_loc"], arm_data["y1_loc"]
+        L = arm_data["L"]
+        sx, sy = arm_data["shoulder"]
+        ang0 = arm_data["ang_rad"]
+        ca, sa = math.cos(ang0), math.sin(ang0)
+        orig_nx, orig_ny = -sa, ca
+        px_scale = pm_w / loc_w
+        sh_px = y1_px - y0_px
+
+        nx_cells = max(2, int(tri_grid[0]))
+        ny_cells = max(1, int(tri_grid[1]))
+
+        # Compute exact elbow-hinge forearm angle from lace cuff (c0) to live hand target (H1)
+        c0, c1 = cuff_t * L, wrist_t * L
+        span = max(1e-6, c1 - c0)
+        e0_x = sx + c0 * ca + s_dx
+        e0_y = sy + c0 * sa + s_dy
+        h1_x = sx + L * ca + h_dx
+        h1_y = sy + L * sa + h_dy
+
+        forearm_ang = math.atan2(h1_y - e0_y, h1_x - e0_x)
+        arm_deflect = forearm_ang - ang0
+        while arm_deflect > math.pi:
+            arm_deflect -= 2.0 * math.pi
+        while arm_deflect < -math.pi:
+            arm_deflect += 2.0 * math.pi
+
+        # When wrist_t <= 0.60 (whole-forearm elbow-hinge mode), let the entire forearm swing naturally
+        # up to ~85% of the exact elbow-to-hand angle; otherwise use gentle wrist follow.
+        hinge_gain = 0.85 if wrist_t <= 0.60 else 0.44
+        max_swing = 0.34 if wrist_t <= 0.60 else 0.22
+        target_wrist_ang = clamp(arm_deflect * hinge_gain, -max_swing, max_swing)
+
+        # Rigid forearm start point at lx = c1 so that the hand at lx = L lands EXACTLY on (h1_x, h1_y)!
+        ax_f = math.cos(ang0 + target_wrist_ang)
+        ay_f = math.sin(ang0 + target_wrist_ang)
+        rem_to_hand = max(0.0, L - c1)
+        c1_x = h1_x - ax_f * rem_to_hand
+        c1_y = h1_y - ay_f * rem_to_hand
+
+        xs = [c0 + span * (i / nx_cells) for i in range(nx_cells + 1)]
+        # Cubic Hermite centerline from (e0, dir=ang0) to (c1_pt, dir=ang0+target_wrist_ang)
+        m_len = math.hypot(c1_x - e0_x, c1_y - e0_y)
+        t0_x, t0_y = ca * m_len, sa * m_len
+        t1_x, t1_y = ax_f * m_len, ay_f * m_len
+
+        centers, weights = [], []
+        for i, _lx in enumerate(xs):
+            u = i / nx_cells
+            u2 = u * u
+            u3 = u2 * u
+            h00 = 2.0 * u3 - 3.0 * u2 + 1.0
+            h10 = u3 - 2.0 * u2 + u
+            h01 = -2.0 * u3 + 3.0 * u2
+            h11 = u3 - u2
+            weights.append(h01)
+            centers.append((
+                h00 * e0_x + h10 * t0_x + h01 * c1_x + h11 * t1_x,
+                h00 * e0_y + h10 * t0_y + h01 * c1_y + h11 * t1_y,
+            ))
+
+        thetas = [w * target_wrist_ang for w in weights]
+        R_rad = max(abs(y0_loc), abs(y1_loc), 1.0)
+        for i in range(nx_cells):
+            ds = math.hypot(centers[i + 1][0] - centers[i][0], centers[i + 1][1] - centers[i][1])
+            max_dt = clamp(0.45 * ds / R_rad, 0.0, 0.14)
+            dt = thetas[i + 1] - thetas[i]
+            if abs(dt) > max_dt:
+                thetas[i + 1] = thetas[i] + math.copysign(max_dt, dt)
+
+        # 1. Shoulder puff sleeve (0 triangles — 1 rigid quad welded 100% to shoulder)
+        px_c0 = (c0 - x_min) * px_scale
+        if px_c0 > 0.5:
+            p0_cx = sx + x_min * ca + s_dx
+            p0_cy = sy + x_min * sa + s_dy
+            c0_cx, c0_cy = centers[0]
+            pad_px = 0.6
+            ext = pad_px / max(1e-6, px_c0)
+            c0p_x = c0_cx + (c0_cx - p0_cx) * ext
+            c0p_y = c0_cy + (c0_cy - p0_cy) * ext
+            src_q = QPolygonF([
+                QPointF(0.0, y0_px), QPointF(px_c0 + pad_px, y0_px),
+                QPointF(px_c0 + pad_px, y1_px), QPointF(0.0, y1_px),
+            ])
+            dst_q = QPolygonF([
+                QPointF(p0_cx + orig_nx * y0_loc, p0_cy + orig_ny * y0_loc),
+                QPointF(c0p_x + orig_nx * y0_loc, c0p_y + orig_ny * y0_loc),
+                QPointF(c0p_x + orig_nx * y1_loc, c0p_y + orig_ny * y1_loc),
+                QPointF(p0_cx + orig_nx * y1_loc, p0_cy + orig_ny * y1_loc),
+            ])
+            tf = QTransform()
+            if QTransform.quadToQuad(src_q, dst_q, tf):
+                p.save()
+                p.setTransform(tf, True)
+                p.drawPixmap(QRectF(0.0, y0_px, px_c0 + pad_px, sh_px), pm, QRectF(0.0, y0_px, px_c0 + pad_px, sh_px))
+                p.restore()
+
+        # 2. Elbow soft fabric zone: (nx_cells x ny_cells x 2) affine triangles with 2D cloth bulge
+        src_grid = []
+        dst_grid = []
+        for i in range(nx_cells + 1):
+            u = i / nx_cells
+            px_i = (xs[i] - x_min) * px_scale
+            cx_i, cy_i = centers[i]
+            th = thetas[i]
+            ct, st = math.cos(th), math.sin(th)
+            nx_i = orig_nx * ct - orig_ny * st
+            ny_i = orig_nx * st + orig_ny * ct
+            # Subtle natural 2D cloth volume preservation on outer bend arc
+            bend_bulge = math.sin(math.pi * u) * clamp(abs(arm_deflect), 0.0, 0.35) * 0.12
+            s_col, d_col = [], []
+            for j in range(ny_cells + 1):
+                v = j / ny_cells
+                py_j = y0_px + (y1_px - y0_px) * v
+                yl_j = (y0_loc + (y1_loc - y0_loc) * v) * (1.0 + bend_bulge)
+                s_col.append((px_i, py_j))
+                d_col.append((cx_i + nx_i * yl_j, cy_i + ny_i * yl_j))
+            src_grid.append(s_col)
+            dst_grid.append(d_col)
+
+        for i in range(nx_cells):
+            for j in range(ny_cells):
+                s00, s10 = src_grid[i][j], src_grid[i + 1][j]
+                s01, s11 = src_grid[i][j + 1], src_grid[i + 1][j + 1]
+                d00, d10 = dst_grid[i][j], dst_grid[i + 1][j]
+                d01, d11 = dst_grid[i][j + 1], dst_grid[i + 1][j + 1]
+                self._draw_affine_tri(p, pm, s00, s10, s11, d00, d10, d11)
+                self._draw_affine_tri(p, pm, s00, s11, s01, d00, d11, d01)
+
+        # 3. Rigid paw (0 triangles — rotates cleanly with final wrist angle)
+        px_c1 = (c1 - x_min) * px_scale
+        sw_paw = pm_w - px_c1
+        if sw_paw > 0.5:
+            th_w = thetas[-1]
+            ct_w, st_w = math.cos(th_w), math.sin(th_w)
+            nx_w = orig_nx * ct_w - orig_ny * st_w
+            ny_w = orig_nx * st_w + orig_ny * ct_w
+            ax_w = ca * ct_w - sa * st_w
+            ay_w = ca * st_w + sa * ct_w
+            c1_cx, c1_cy = centers[-1]
+            paw_len = (x_min + loc_w) - c1
+            p1_cx = c1_cx + ax_w * paw_len
+            p1_cy = c1_cy + ay_w * paw_len
+            src_q = QPolygonF([
+                QPointF(px_c1, y0_px), QPointF(pm_w, y0_px),
+                QPointF(pm_w, y1_px), QPointF(px_c1, y1_px),
+            ])
+            dst_q = QPolygonF([
+                QPointF(c1_cx + nx_w * y0_loc, c1_cy + ny_w * y0_loc),
+                QPointF(p1_cx + nx_w * y0_loc, p1_cy + ny_w * y0_loc),
+                QPointF(p1_cx + nx_w * y1_loc, p1_cy + ny_w * y1_loc),
+                QPointF(c1_cx + nx_w * y1_loc, c1_cy + ny_w * y1_loc),
+            ])
+            tf = QTransform()
+            if QTransform.quadToQuad(src_q, dst_q, tf):
+                p.save()
+                p.setTransform(tf, True)
+                p.drawPixmap(QRectF(px_c1, y0_px, sw_paw, sh_px), pm, QRectF(px_c1, y0_px, sw_paw, sh_px))
+                p.restore()
+
+    def _draw_mesh_arm(self, p: QPainter, arm_data: dict, s_dx: float, s_dy: float,
+                       h_dx: float, h_dy: float, cuff_t: float = 0.27, wrist_t: float = 0.78, n_mid: int = 8):
+        """
+        2D Dual-Bone LBS Quad-Mesh Skinning (Live2D ArtMesh style):
+        - Shoulder puff sleeve (t <= cuff_t): Bone 0 locked to body shoulder (zero double ruffle!)
+        - Forearm sleeve (cuff_t < t < wrist_t): Smooth tangential cross-section rotation with natural
+          inner-bend compression & outer-bend stretch (using tight-cropped sleeve radius -> zero self-intersection!)
+        - Paw (t >= wrist_t): Rigid translation + subtle wrist follow angle -> zero paw distortion!
+        """
+        pm = arm_data["pm"]
+        x_min = arm_data["x_min"]
+        loc_w, pm_w = arm_data["loc_w"], arm_data["pm_w"]
+        y0_px, y1_px = arm_data["y0_px"], arm_data["y1_px"]
+        y0_loc, y1_loc = arm_data["y0_loc"], arm_data["y1_loc"]
+        L = arm_data["L"]
+        sx, sy = arm_data["shoulder"]
+        ca, sa = math.cos(arm_data["ang_rad"]), math.sin(arm_data["ang_rad"])
+        orig_nx, orig_ny = -sa, ca
+
+        xs = [x_min, cuff_t * L]
+        for i in range(1, n_mid):
+            xs.append((cuff_t + (wrist_t - cuff_t) * (i / n_mid)) * L)
+        xs.append(wrist_t * L)
+        xs.append(x_min + loc_w)
+
+        c0, c1 = cuff_t * L, wrist_t * L
+        span = max(1e-6, c1 - c0)
+        centers = []
+        weights = []
+        for lx in xs:
+            t_w = clamp((lx - c0) / span, 0.0, 1.0)
+            w = t_w * t_w * (3.0 - 2.0 * t_w)
+            weights.append(w)
+            centers.append((
+                sx + lx * ca + s_dx * (1.0 - w) + h_dx * w,
+                sy + lx * sa + s_dy * (1.0 - w) + h_dy * w,
+            ))
+
+        # Smooth C1 dual-bone cross-section angle profile (Shoulder=0 -> Forearm=smoothstep -> Paw=gentle wrist follow)
+        # Guaranteed Jacobian > 0 (zero quad foldover / bow-tie self-intersection even under extreme inward reach!)
+        ang0 = arm_data["ang_rad"]
+        dx_arm = L * ca + (h_dx - s_dx)
+        dy_arm = L * sa + (h_dy - s_dy)
+        arm_deflect = math.atan2(dy_arm, dx_arm) - ang0
+        # Wrap delta angle into [-pi, pi]
+        while arm_deflect > math.pi:
+            arm_deflect -= 2.0 * math.pi
+        while arm_deflect < -math.pi:
+            arm_deflect += 2.0 * math.pi
+        target_wrist_ang = clamp(arm_deflect * 0.42, -0.20, 0.20)
+
+        thetas = [w * target_wrist_ang for w in weights]
+        # Strict non-folding safety clamp per quad strip: R * |dtheta| <= 0.42 * ds
+        R_rad = max(abs(y0_loc), abs(y1_loc), 1.0)
+        for i in range(len(xs) - 1):
+            ds = math.hypot(centers[i + 1][0] - centers[i][0], centers[i + 1][1] - centers[i][1])
+            max_dt = clamp(0.42 * ds / R_rad, 0.0, 0.10)
+            dt = thetas[i + 1] - thetas[i]
+            if abs(dt) > max_dt:
+                thetas[i + 1] = thetas[i] + math.copysign(max_dt, dt)
+
+        normals = []
+        for th in thetas:
+            ct, st = math.cos(th), math.sin(th)
+            normals.append((orig_nx * ct - orig_ny * st, orig_nx * st + orig_ny * ct))
+
+        px_scale = pm_w / loc_w
+        sh_px = y1_px - y0_px
+        for i in range(len(xs) - 1):
+            px0 = (xs[i] - x_min) * px_scale
+            px1 = (xs[i + 1] - x_min) * px_scale
+            sw = px1 - px0
+            if sw < 0.4:
+                continue
+            pad = 0.5 if i < len(xs) - 2 else 0.0
+            cx0, cy0 = centers[i]
+            cx1, cy1 = centers[i + 1]
+            nx0, ny0 = normals[i]
+            nx1, ny1 = normals[i + 1]
+            if pad > 0.0:
+                ext = pad / max(1e-6, sw)
+                cx1p = cx1 + (cx1 - cx0) * ext
+                cy1p = cy1 + (cy1 - cy0) * ext
+            else:
+                cx1p, cy1p = cx1, cy1
+
+            src_q = QPolygonF([
+                QPointF(px0, y0_px),
+                QPointF(px1 + pad, y0_px),
+                QPointF(px1 + pad, y1_px),
+                QPointF(px0, y1_px),
+            ])
+            dst_q = QPolygonF([
+                QPointF(cx0 + nx0 * y0_loc, cy0 + ny0 * y0_loc),
+                QPointF(cx1p + nx1 * y0_loc, cy1p + ny1 * y0_loc),
+                QPointF(cx1p + nx1 * y1_loc, cy1p + ny1 * y1_loc),
+                QPointF(cx0 + nx0 * y1_loc, cy0 + ny0 * y1_loc),
+            ])
+            tf = QTransform()
+            if QTransform.quadToQuad(src_q, dst_q, tf):
+                p.save()
+                p.setTransform(tf, True)
+                p.drawPixmap(QRectF(px0, y0_px, sw + pad, sh_px), pm, QRectF(px0, y0_px, sw + pad, sh_px))
+                p.restore()
 
     def _draw_bend_arm(self, p: QPainter, arm_data: dict, s_dx: float, s_dy: float,
                        h_dx: float, h_dy: float, cuff_t: float = 0.27, wrist_t: float = 0.78, n_mid: int = 14):
@@ -1966,10 +2377,17 @@ class GenericPetWindow(QWidget):
 
         if self.bend_arm_l is not None:
             ls_dx, ls_dy = _body_pt_disp(*pk.l_shoulder)
-            self._draw_bend_arm(
-                p, self.bend_arm_l, ls_dx, ls_dy, mx, my + mouse_click_dy * 0.85,
-                cuff_t=pk.l_cuff_t, wrist_t=pk.l_wrist_t,
-            )
+            if pk.l_tri_mesh_arm:
+                self._draw_trimesh_arm(
+                    p, self.bend_arm_l, ls_dx, ls_dy, mx, my + mouse_click_dy * 0.85,
+                    cuff_t=pk.l_cuff_t, wrist_t=pk.l_wrist_t, tri_grid=pk.l_tri_grid,
+                )
+            else:
+                fn_l = self._draw_mesh_arm if pk.l_mesh_arm else self._draw_bend_arm
+                fn_l(
+                    p, self.bend_arm_l, ls_dx, ls_dy, mx, my + mouse_click_dy * 0.85,
+                    cuff_t=pk.l_cuff_t, wrist_t=pk.l_wrist_t,
+                )
         elif "arm_mouse" in self.layers:
             sx0, sy0 = pk.l_shoulder
             hx0, hy0 = pk.l_hand
@@ -1997,10 +2415,17 @@ class GenericPetWindow(QWidget):
             if self.kb_arm_extended or self.kb_press_val > 0.12:
                 if self.bend_arm_r is not None:
                     rs_dx, rs_dy = _body_pt_disp(*pk.r_shoulder)
-                    self._draw_bend_arm(
-                        p, self.bend_arm_r, rs_dx, rs_dy, self.kb_cur_dx, self.kb_cur_dy,
-                        cuff_t=pk.r_cuff_t, wrist_t=pk.r_wrist_t,
-                    )
+                    if pk.r_tri_mesh_arm:
+                        self._draw_trimesh_arm(
+                            p, self.bend_arm_r, rs_dx, rs_dy, self.kb_cur_dx, self.kb_cur_dy,
+                            cuff_t=pk.r_cuff_t, wrist_t=pk.r_wrist_t, tri_grid=pk.r_tri_grid,
+                        )
+                    else:
+                        fn_r = self._draw_mesh_arm if pk.r_mesh_arm else self._draw_bend_arm
+                        fn_r(
+                            p, self.bend_arm_r, rs_dx, rs_dy, self.kb_cur_dx, self.kb_cur_dy,
+                            cuff_t=pk.r_cuff_t, wrist_t=pk.r_wrist_t,
+                        )
                 else:
                     rsx0, rsy0 = pk.r_shoulder
                     rhx0, rhy0 = pk.r_hand
@@ -2025,10 +2450,17 @@ class GenericPetWindow(QWidget):
         elif "arm_kb" in self.layers:
             if self.bend_arm_r is not None:
                 rs_dx, rs_dy = _body_pt_disp(*pk.r_shoulder)
-                self._draw_bend_arm(
-                    p, self.bend_arm_r, rs_dx, rs_dy, self.kb_cur_dx, self.kb_cur_dy,
-                    cuff_t=pk.r_cuff_t, wrist_t=pk.r_wrist_t,
-                )
+                if pk.r_tri_mesh_arm:
+                    self._draw_trimesh_arm(
+                        p, self.bend_arm_r, rs_dx, rs_dy, self.kb_cur_dx, self.kb_cur_dy,
+                        cuff_t=pk.r_cuff_t, wrist_t=pk.r_wrist_t, tri_grid=pk.r_tri_grid,
+                    )
+                else:
+                    fn_r = self._draw_mesh_arm if pk.r_mesh_arm else self._draw_bend_arm
+                    fn_r(
+                        p, self.bend_arm_r, rs_dx, rs_dy, self.kb_cur_dx, self.kb_cur_dy,
+                        cuff_t=pk.r_cuff_t, wrist_t=pk.r_wrist_t,
+                    )
             else:
                 rsx0, rsy0 = pk.r_shoulder
                 rhx0, rhy0 = pk.r_hand
@@ -2234,63 +2666,103 @@ class GenericPetWindow(QWidget):
 
 
 # ---------------------------------------------------------------------------
-# QA 2x2 Contact Sheet Renderer (for rapid new-character verification!)
+# QA 3x3 Microscope Inspection Sheet (400% Elbow + Keys + Expressions!)
 # ---------------------------------------------------------------------------
 def render_qa_sheet(win: GenericPetWindow, out_path: str):
-    tile = 360
-    sheet = QImage(tile * 2, tile * 2, QImage.Format.Format_ARGB32_Premultiplied)
+    tile = 340
+    sheet = QImage(tile * 3, tile * 3, QImage.Format.Format_ARGB32_Premultiplied)
     sheet.fill(QColor(22, 24, 30, 255))
     sp = QPainter(sheet)
     sp.setRenderHint(QPainter.RenderHint.Antialiasing, True)
     sp.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, True)
 
-    win._rebuild_mipmaps(540)
-    first_expr = win.pack.expressions[0]["id"] if win.pack.expressions else None
+    win._rebuild_mipmaps(1024)
+    full = QImage(1024, 1024, QImage.Format.Format_ARGB32_Premultiplied)
+    by_lbl = {lbl: pos for _vk, (lbl, pos) in win.pack.key_map.items()}
+    lsx, lsy = win.pack.l_shoulder
+    rsx, rsy = win.pack.r_shoulder
+    l_crop = (int(clamp(lsx - 120, 0, 824)), int(clamp(lsy - 40, 0, 824)), 200, 200)
+    r_crop = (int(clamp(rsx - 80, 0, 824)), int(clamp(rsy - 40, 0, 824)), 200, 200)
+    ex_ids = [ex["id"] for ex in win.pack.expressions[:3]]
+    while len(ex_ids) < 3:
+        ex_ids.append(None)
+
+    # (caption, mx, my, expr, key_lbl, ext, press, crop_rect_or_None)
     scenarios = [
-        ("1. 默认待机 (Idle)", 0.0, 0.0, None, "", 0.0, 0.0, 0.0),
-        ("2. 极限甩鼠左下 (Mouse IK)", -1.0, 1.0, None, "", 0.0, 0.0, 0.0),
-        ("3. 狂敲键盘 Alt+W (Key IK)", 0.3, -0.2, None, "Alt+W", 1.0, -4.0, 18.0),
-        (f"4. 表情测试 ({first_expr or 'default'})", 0.5, 0.2, first_expr, "", 0.0, 0.0, 0.0),
+        ("1. 默认待机 (Idle)",         0.0,  0.0, None,       None, False, 0.0, None),
+        ("2. 400% 左肘甩鼠最左",      -1.0,  0.0, None,       None, True,  0.0, l_crop),
+        ("3. 400% 左肘甩鼠最右",       1.0,  0.0, None,       None, True,  0.0, l_crop),
+        ("4. 400% 右肘按 A",           0.0,  0.0, None,       "A",  True,  1.0, r_crop),
+        ("5. 400% 右肘按 G",           0.0,  0.0, None,       "G",  True,  1.0, r_crop),
+        ("6. 按键 1 + 光晕气泡",       0.2, -0.1, None,       "1",  True,  1.0, None),
+        (f"7. 表情 ({ex_ids[0]})",     0.3,  0.1, ex_ids[0],  None, True,  0.0, None),
+        (f"8. 表情 ({ex_ids[1]})",    -0.3,  0.1, ex_ids[1],  None, True,  0.0, None),
+        (f"9. 表情 ({ex_ids[2]})",     0.0,  0.0, ex_ids[2],  None, True,  0.0, None),
     ]
-    font = QFont("Microsoft YaHei UI", 13, QFont.Weight.Bold)
-    for idx, (caption, cx, cy, expr, lbl, kb_p, kdx, kdy) in enumerate(scenarios):
+    font = QFont("Microsoft YaHei UI", 12, QFont.Weight.Bold)
+    prx, pry = win.pack.r_paw_rest
+    for idx, (caption, cx, cy, expr, kname, ext, press, crop_rect) in enumerate(scenarios):
         win.cur_x = cx
         win.cur_y = cy
         win.head_x_spring.pos = cx
         win.head_y_spring.pos = cy
         win.active_expr = expr
         win.expr_alpha = 1.0 if expr else 0.0
-        win.active_key_label = lbl
-        win.bubble_alpha = 1.0 if lbl else 0.0
-        win.bubble_scale = 1.0
-        win.kb_press_val = kb_p
-        win.kb_cur_dx = kdx
-        win.kb_cur_dy = kdy
+        win.kb_arm_extended = ext
+        win.kb_press_val = press
+        if kname and kname in by_lbl:
+            kx, ky = by_lbl[kname]
+            win.active_key_pos = (float(kx), float(ky))
+            win.active_key_label = kname
+            win.bubble_alpha = 1.0 if crop_rect is None else 0.0
+            win.bubble_scale = 1.0
+            win.kb_cur_dx = clamp((kx - prx) * 0.34, -30.0, 30.0)
+            win.kb_cur_dy = clamp((ky - pry) * 0.30 + 6.0, -16.0, 22.0)
+        else:
+            win.active_key_label = ""
+            win.bubble_alpha = 0.0
+            win.kb_cur_dx = 0.0
+            win.kb_cur_dy = -5.0 if ext else 0.0
 
-        win.ss_buf.fill(Qt.GlobalColor.transparent)
-        bp = QPainter(win.ss_buf)
+        full.fill(Qt.GlobalColor.transparent)
+        bp = QPainter(full)
         bp.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         bp.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, True)
-        bp.scale(win.ss_buf.width() / win.pack.canvas_size, win.ss_buf.height() / win.pack.canvas_size)
         win.render_scene(bp)
         bp.end()
 
-        col, row = idx % 2, idx // 2
+        src_img = full.copy(*crop_rect) if crop_rect is not None else full
+        col, row = idx % 3, idx // 3
         x0, y0 = col * tile, row * tile
-        sp.drawImage(QRectF(x0, y0, tile, tile), win.ss_buf)
+        sp.drawImage(QRectF(x0, y0, tile, tile), src_img)
         sp.setBrush(Qt.BrushStyle.NoBrush)
         sp.setPen(QPen(QColor(80, 86, 100), 1))
         sp.drawRect(x0, y0, tile, tile)
         sp.setPen(Qt.PenStyle.NoPen)
-        sp.setBrush(QColor(0, 0, 0, 160))
-        sp.drawRoundedRect(QRectF(x0 + 10, y0 + 10, 230, 28), 8, 8)
+        sp.setBrush(QColor(0, 0, 0, 175))
+        sp.drawRoundedRect(QRectF(x0 + 8, y0 + 8, 220, 26), 8, 8)
         sp.setFont(font)
-        sp.setPen(QColor(255, 224, 102))
-        sp.drawText(QRectF(x0 + 18, y0 + 10, 220, 28), Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, caption)
+        sp.setPen(QColor(180, 235, 255))
+        sp.drawText(QRectF(x0 + 16, y0 + 8, 208, 26), Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, caption)
 
     sp.end()
     sheet.save(out_path)
     print("QA_SHEET_OK:", out_path)
+
+
+def acquire_single_instance_mutex():
+    """Prevent accidental overlapping desktop pet instances via Windows Named Mutex."""
+    try:
+        handle = kernel32.CreateMutexW(None, False, "Local\\StrinovaPet_Engine_SingleInstance_Mutex")
+        err = ctypes.GetLastError()
+        ERROR_ALREADY_EXISTS = 183
+        if err == ERROR_ALREADY_EXISTS:
+            if handle:
+                kernel32.CloseHandle(handle)
+            return None
+        return handle
+    except Exception:
+        return True
 
 
 def main():
@@ -2298,6 +2770,7 @@ def main():
     char_id = None
     qa_out = None
     test_render = "--test-render" in args
+    allow_multi = "--allow-multi" in args
     for i, a in enumerate(args):
         if a == "--character" and i + 1 < len(args):
             char_id = args[i + 1]
@@ -2305,6 +2778,17 @@ def main():
             qa_out = args[i + 1]
 
     headless = test_render or (qa_out is not None)
+    mutex_handle = None
+    if not headless and not allow_multi:
+        mutex_handle = acquire_single_instance_mutex()
+        if mutex_handle is None:
+            app_msg = QApplication(sys.argv)
+            QMessageBox.information(
+                None, "桌宠已在运行中",
+                "桌面上已经有一只 StrinovaPet 桌宠在运行啦！\n请查看屏幕右下角系统托盘图标（避免重复运行两只重叠）。"
+            )
+            sys.exit(0)
+
     app = QApplication(sys.argv)
     app.setQuitOnLastWindowClosed(False)
     win = GenericPetWindow(initial_char_id=char_id, headless=headless)
@@ -2319,7 +2803,13 @@ def main():
 
     app.aboutToQuit.connect(win.raw_listener.stop)
     win.show()
-    sys.exit(app.exec())
+    rc = app.exec()
+    if isinstance(mutex_handle, int) and mutex_handle:
+        try:
+            kernel32.CloseHandle(mutex_handle)
+        except Exception:
+            pass
+    sys.exit(rc)
 
 
 if __name__ == "__main__":
