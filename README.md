@@ -1,26 +1,33 @@
 <p align="center">
-<picture>
-  <source media="(prefers-reduced-motion: reduce)" srcset="docs/yvette_preview.png">
-  <img src="docs/yvette_cover.webp" width="100%" alt="熊熊曲奇伊薇特键盘桌宠 · 全息控制台、纯代码Live2D柔性弯曲双臂、独立晃耳、自定义表情时长与双角色一键切换">
-</picture>
+  <img src="docs/snail_wowo_preview.png" width="100%" alt="晴霄涡灵·忧雾（蜗蜗）键盘桌宠 · 独立毛绒触角晃动、炫彩小蜗牛云朵桌、24三角肘部网格与6套动态表情">
 </p>
 
-<h3 align="center">StrinovaPet · 《卡拉彼丘》多角色键盘桌宠（伊薇特 ＋ 汐汐）</h3>
+<h3 align="center">StrinovaPet · 《卡拉彼丘》多角色键盘桌宠（忧雾蜗蜗 ＋ 伊薇特 ＋ 汐汐）</h3>
 
-<p align="center"><strong>敲一下键盘，拍一下鼠标，陪你打游戏、写代码、摸鱼。</strong><br>全新 <code>character.json</code> 多角色通用引擎，内置 <strong>熊熊曲奇伊薇特</strong> 与 <strong>夏日柠檬汐</strong> 一键热切换。<br>全程未使用 Live2D Cubism 与 Photoshop，纯 Python + PyQt6 手搓 60FPS 透明桌宠。<br>全功能完全免费，严禁任何形式的倒卖与商用。</p>
+<p align="center"><strong>敲一下键盘，拍一下鼠标，陪你打游戏、写代码、摸鱼。</strong><br>全新 <code>character.json</code> 多角色通用引擎，内置 <strong>晴霄涡灵·忧雾（蜗蜗）</strong>、<strong>熊熊曲奇伊薇特（含局部24三角网格版）</strong> 与 <strong>夏日柠檬汐</strong> 一键热切换。<br>全程未使用 Live2D Cubism 与 Photoshop，纯 Python + PyQt6 手搓 60FPS 透明桌宠，全部右键偏好自动记忆。<br>全功能完全免费，严禁任何形式的倒卖与商用。</p>
 
 <p align="center">
-  <a href="#怎么玩与快捷键">怎么玩</a> · <a href="#双角色特性与动态表情">双角色与表情</a> · <a href="#自定义表情持续时间">自定义时长</a> · <a href="#获取与隐私">免费下载</a> · <a href="#让-agent-帮你构建或定制"><strong>Agent 构建</strong></a> · <a href="#许可与声明">许可</a>
+  <a href="#怎么玩与快捷键">怎么玩</a> · <a href="#三角色特性与动态表情">三角色与表情</a> · <a href="#自定义表情持续时间">自定义时长</a> · <a href="#获取与隐私">免费下载</a> · <a href="#让-agent-帮你构建或定制"><strong>Agent 构建</strong></a> · <a href="#许可与声明">许可</a>
 </p>
 
 ---
 
-## 双角色实时预览
+## 多角色实时预览
 
-一套超轻程序同时收录两位《卡拉彼丘》角色，右键菜单 **`👗 切换角色`** 即可免重启秒切（也支持放入新角色包文件夹无限扩展）：
+一套超轻程序同时收录三位《卡拉彼丘》角色（含伊薇特 24 三角局部网格肘部版），右键菜单 **`👗 切换角色`** 即可免重启秒切，也支持右键 **`📦 导入轻量角色扩展包 (.zip)`** 无限扩展：
 
 <details open>
-<summary><strong>🍋 内置第二角色：夏日柠檬汐（Cielle）实时演示</strong></summary>
+<summary><strong>🐻 内置角色：熊熊曲奇伊薇特（Yvette）实时演示</strong></summary>
+<p align="center">
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/yvette_preview.png">
+  <img src="docs/yvette_cover.webp" width="100%" alt="熊熊曲奇伊薇特键盘桌宠 · 全息控制台、纯代码Live2D柔性弯曲双臂、独立晃耳、自定义表情时长与多角色一键切换">
+</picture>
+</p>
+</details>
+
+<details>
+<summary><strong>🍋 内置角色：夏日柠檬汐（Cielle）实时演示</strong></summary>
 <p align="center">
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/preview_showcase.png">
@@ -46,13 +53,14 @@
 
 ---
 
-## 双角色特性与动态表情
+## 三角色特性与动态表情
 
-两位角色均内置 **6 套动态表情**，涉及整眼替换的表情会自动触发 **0.14 秒「眨眼掩护」**，在闭眼瞬间平滑切换图层。
+三位角色均内置 **6 套动态表情**，涉及整眼替换的表情会自动触发 **0.14 秒「眨眼掩护」**，在闭眼瞬间平滑切换图层。
 
 | 角色 | 专属亮点 | 狂敲键盘彩蛋（默认） | 快捷键 |
 | :--- | :--- | :--- | :--- |
-| **🐻 熊熊曲奇伊薇特（默认）** | 全息冰蓝控制台 · 独立熊耳弹性晃动 · **帽子微摆 / 只晃耳朵**开关 · 1:1 对称小肉垫双态拍键（松键 **10 秒** 自动收回桌沿） · 贴脸软萌 `> <` 委屈哭哭 | 触发 **🥺 委屈含泪 15 秒**（冷却 **25 秒**） | `Ctrl + Alt + 0 ~ 5` |
+| **🐌 晴霄涡灵 · 忧雾（蜗蜗 · 默认）** | 炫彩泡泡小蜗牛云朵桌 · 双毛绒触角与兜帽独立弹性晃动 · `—ω—` 睡眠眼罩 · 双苹果发夹 · **24 三角局部网格肘部蒙皮** | 触发 **🔥 气鼓鼓红温**（可右键自定义时长） | `Ctrl + Alt + 0 ~ 5` |
+| **🐻 熊熊曲奇伊薇特（含局部网格版）** | 全息冰蓝控制台 · 独立熊耳弹性晃动 · **帽子微摆 / 只晃耳朵**开关 · 1:1 对称小肉垫双态拍键 · 贴脸软萌 `> <` 委屈哭哭 | 触发 **🥺 委屈含泪 15 秒**（冷却 **25 秒**） | `Ctrl + Alt + 0 ~ 5` |
 | **🍋 夏日柠檬汐** | 柠檬苏打桌垫 · 太阳镜弹性微晃 · 3D 空心荷叶袖口 · 瀑布大哭 | 触发 **🔥 气鼓鼓红温**（持续 **20 秒** 后冷静 **30 秒**） | `Ctrl + Alt + 0 ~ 5` |
 
 <details>
@@ -85,7 +93,7 @@
 
 | 方式 | 运行步骤 | 说明 |
 | :--- | :--- | :--- |
-| **Windows 免安装绿包（推荐 · 免密码）** | 前往右侧 **[Releases](../../releases)** 下载 `.zip` → **全部解压** → 双击 `熊熊曲奇伊薇特桌宠.exe` | 内含伊薇特 ＋ 汐汐双角色，无需安装 Python；不要删除 `_internal` 与 `characters` 文件夹；首次若弹系统蓝框点「更多信息 → 仍要运行」 |
+| **Windows 免安装绿包（推荐 · 免密码）** | 前往右侧 **[Releases](../../releases)** 下载最新 `v2.2.0` `.zip` → **全部解压** → 双击 `.exe` | 内含 **忧雾（蜗蜗）＋ 伊薇特（经典版 & 局部网格版）＋ 汐汐**，无需安装 Python；已装 `v2.1.1` 的老玩家也可只下载 ~23MB 蜗蜗轻量角色扩展包右键秒导入；首次若弹系统蓝框点「更多信息 → 仍要运行」 |
 | **Windows 源码运行** | `pip install -r requirements.txt` 后运行 `python pet_engine.py` | 目标 Python 3.10+ / Windows 10 & 11，打包命令见 [BUILD.md](BUILD.md) |
 
 <details>

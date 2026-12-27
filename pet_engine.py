@@ -22,7 +22,7 @@ from PyQt6.QtWidgets import (
     QDoubleSpinBox, QPushButton, QGroupBox, QFileDialog, QMessageBox
 )
 
-ENGINE_VERSION = "v2.1"
+ENGINE_VERSION = "v2.2"
 IS_FROZEN = bool(getattr(sys, "frozen", False))
 RUNTIME_TAG = f"StrinovaPet {ENGINE_VERSION} · {'正式 EXE 版' if IS_FROZEN else '源码调试版'}"
 
