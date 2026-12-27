@@ -944,14 +944,14 @@ class GenericPetWindow(QWidget):
         self.headless = headless
         self.settings = load_settings()
 
-        self.always_on_top = True
+        self.always_on_top = bool(self.settings.get("always_on_top", True))
         self.click_through = False
         self.lock_position = bool(self.settings.get("lock_position", False))
         self.show_key_bubble = bool(self.settings.get("show_key_bubble", True))
         self.hood_sway_enabled = False
-        self.auto_idle_sleepy = True
-        self.auto_random_expr = True
-        self.auto_hongwen_enabled = True
+        self.auto_idle_sleepy = bool(self.settings.get("auto_idle_sleepy", True))
+        self.auto_random_expr = bool(self.settings.get("auto_random_expr", True))
+        self.auto_hongwen_enabled = bool(self.settings.get("auto_hongwen_enabled", True))
         self.showcase_5s_cycle = False
         self.manual_expr = None
 
@@ -1075,7 +1075,11 @@ class GenericPetWindow(QWidget):
         self.hongwen_duration = 0.0
         self.hongwen_cooldown_until = 0.0
         self.heat_active_until = 0.0
-        self.hood_sway_enabled = self.pack.hood_sway
+        hood_ov = self.settings.get("hood_sway_overrides", {})
+        if isinstance(hood_ov, dict) and self.pack.id in hood_ov:
+            self.hood_sway_enabled = bool(hood_ov[self.pack.id])
+        else:
+            self.hood_sway_enabled = self.pack.hood_sway
 
         self._cached_render_res = 0
         self.layers = {}
@@ -1332,7 +1336,7 @@ class GenericPetWindow(QWidget):
         if "ear_l" in self.layers or "ear_r" in self.layers:
             act_hsway = QAction("🐻 帽子独立微摆（关闭则只晃耳朵）", self, checkable=True)
             act_hsway.setChecked(self.hood_sway_enabled)
-            act_hsway.triggered.connect(lambda c: setattr(self, "hood_sway_enabled", c))
+            act_hsway.triggered.connect(self.toggle_hood_sway)
             menu.addAction(act_hsway)
 
         act_timing = QAction("⏱️ 自定义表情持续时间...", self)
@@ -1347,13 +1351,13 @@ class GenericPetWindow(QWidget):
         if "sleepy" in self.pack.expr_by_id:
             act_idle = QAction(f"😴 挂机 {int(self.pack.idle_sleepy_seconds)} 秒自动打瞌睡", self, checkable=True)
             act_idle.setChecked(self.auto_idle_sleepy)
-            act_idle.triggered.connect(lambda c: setattr(self, "auto_idle_sleepy", c))
+            act_idle.triggered.connect(self.toggle_auto_idle_sleepy)
             menu.addAction(act_idle)
 
         if self.pack.expressions:
             act_rand = QAction("🎲 自动随机表情轮换", self, checkable=True)
             act_rand.setChecked(self.auto_random_expr)
-            act_rand.triggered.connect(lambda c: setattr(self, "auto_random_expr", c))
+            act_rand.triggered.connect(self.toggle_auto_random_expr)
             menu.addAction(act_rand)
 
         if self.pack.heat_expr in self.pack.expr_by_id:
@@ -1363,7 +1367,7 @@ class GenericPetWindow(QWidget):
                 self, checkable=True,
             )
             act_hw.setChecked(self.auto_hongwen_enabled)
-            act_hw.triggered.connect(lambda c: setattr(self, "auto_hongwen_enabled", c))
+            act_hw.triggered.connect(self.toggle_auto_hongwen)
             menu.addAction(act_hw)
 
         if self.pack.expressions:
@@ -1399,6 +1403,9 @@ class GenericPetWindow(QWidget):
 
     def toggle_always_on_top(self, enabled: bool):
         self.always_on_top = enabled
+        self.settings["always_on_top"] = enabled
+        if not self.headless:
+            save_settings(self.settings)
         self._apply_window_flags()
         if self.tray:
             self.tray.setContextMenu(self._build_menu())
@@ -1406,12 +1413,54 @@ class GenericPetWindow(QWidget):
     def toggle_lock_position(self, enabled: bool):
         self.lock_position = enabled
         self.settings["lock_position"] = enabled
-        save_settings(self.settings)
+        if not self.headless:
+            save_settings(self.settings)
+        if self.tray:
+            self.tray.setContextMenu(self._build_menu())
 
     def toggle_key_bubble(self, enabled: bool):
         self.show_key_bubble = enabled
         self.settings["show_key_bubble"] = enabled
-        save_settings(self.settings)
+        if not self.headless:
+            save_settings(self.settings)
+        if self.tray:
+            self.tray.setContextMenu(self._build_menu())
+
+    def toggle_hood_sway(self, enabled: bool):
+        self.hood_sway_enabled = enabled
+        hood_ov = self.settings.get("hood_sway_overrides")
+        if not isinstance(hood_ov, dict):
+            hood_ov = {}
+        hood_ov[self.pack.id] = enabled
+        self.settings["hood_sway_overrides"] = hood_ov
+        if not self.headless:
+            save_settings(self.settings)
+        if self.tray:
+            self.tray.setContextMenu(self._build_menu())
+
+    def toggle_auto_idle_sleepy(self, enabled: bool):
+        self.auto_idle_sleepy = enabled
+        self.settings["auto_idle_sleepy"] = enabled
+        if not self.headless:
+            save_settings(self.settings)
+        if self.tray:
+            self.tray.setContextMenu(self._build_menu())
+
+    def toggle_auto_random_expr(self, enabled: bool):
+        self.auto_random_expr = enabled
+        self.settings["auto_random_expr"] = enabled
+        if not self.headless:
+            save_settings(self.settings)
+        if self.tray:
+            self.tray.setContextMenu(self._build_menu())
+
+    def toggle_auto_hongwen(self, enabled: bool):
+        self.auto_hongwen_enabled = enabled
+        self.settings["auto_hongwen_enabled"] = enabled
+        if not self.headless:
+            save_settings(self.settings)
+        if self.tray:
+            self.tray.setContextMenu(self._build_menu())
 
     def open_timing_settings(self):
         if self._timing_dialog is not None and self._timing_dialog.isVisible():
@@ -1834,6 +1883,7 @@ class GenericPetWindow(QWidget):
         srect = QRectF(min_sx, min_sy, max(1.0, max_sx - min_sx), max(1.0, max_sy - min_sy))
 
         p.save()
+        p.setRenderHint(QPainter.RenderHint.Antialiasing, False)
         p.setClipPath(clip)
         p.setTransform(QTransform(m11, m12, m21, m22, m31, m32), True)
         p.drawPixmap(srect, pm, srect)

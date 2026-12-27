@@ -62,7 +62,7 @@ def build_char_pack(char_id: str):
     return out_zip
 
 
-def build_full_release(default_char: str, exe_name: str, password: str):
+def build_full_release(default_char: str, exe_name: str, password: str, include_chars=None):
     os.makedirs(RELEASES_DIR, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="sp_build_") as tmp:
         # 1. Build multi-size .ico from default character's icon.png
@@ -111,8 +111,11 @@ def build_full_release(default_char: str, exe_name: str, password: str):
         if os.path.isdir(trans_dir):
             shutil.rmtree(trans_dir)
 
-        # Include all discovered character packs cleanly
+        # Include selected (or all discovered) character packs cleanly
+        allowed = set(include_chars) if include_chars else None
         for entry in sorted(os.listdir(CHAR_ROOT)):
+            if allowed is not None and entry not in allowed:
+                continue
             if os.path.isfile(os.path.join(CHAR_ROOT, entry, "character.json")):
                 copy_clean_character(entry, os.path.join(pkg_dir, "characters", entry))
 
@@ -206,12 +209,14 @@ def main():
     ap.add_argument("--exe-name", default="StrinovaPet_双角色键盘桌宠", help="输出 EXE 与压缩包前缀名")
     ap.add_argument("--password", default="", help="可选网盘加密包密码（如 是邦布特调哦）")
     ap.add_argument("--char-pack", default="", help="仅打包指定角色为 ~10MB 轻量扩展包 (.zip)")
+    ap.add_argument("--chars", default="", help="逗号分隔指定要打进全量包的角色 ID 列表（留空则打包全部）")
     args = ap.parse_args()
 
     if args.char_pack:
         build_char_pack(args.char_pack)
     elif args.full:
-        build_full_release(args.default_char, args.exe_name, args.password)
+        inc = [s.strip() for s in args.chars.split(",") if s.strip()] if args.chars else None
+        build_full_release(args.default_char, args.exe_name, args.password, include_chars=inc)
     else:
         ap.print_help()
 
