@@ -1,5 +1,8 @@
 <p align="center">
-  <img src="docs/snail_wowo_preview.png" width="100%" alt="晴霄涡灵·忧雾（蜗蜗）键盘桌宠 · 独立毛绒触角晃动、炫彩小蜗牛云朵桌、24三角肘部网格与6套动态表情">
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/snail_wowo_strip_static.png">
+  <img src="docs/snail_wowo_strip.webp" width="100%" alt="晴霄涡灵·忧雾（蜗蜗）键盘桌宠 · 独立毛绒触角晃动、炫彩小蜗牛云朵桌、24三角肘部网格与6套动态表情">
+</picture>
 </p>
 
 <h3 align="center">StrinovaPet · 《卡拉彼丘》多角色键盘桌宠（忧雾蜗蜗 ＋ 伊薇特 ＋ 汐汐）</h3>
@@ -20,18 +23,18 @@
 <summary><strong>🐻 内置角色：熊熊曲奇伊薇特（Yvette）实时演示</strong></summary>
 <p align="center">
 <picture>
-  <source media="(prefers-reduced-motion: reduce)" srcset="docs/yvette_preview.png">
-  <img src="docs/yvette_cover.webp" width="100%" alt="熊熊曲奇伊薇特键盘桌宠 · 全息控制台、纯代码Live2D柔性弯曲双臂、独立晃耳、自定义表情时长与多角色一键切换">
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/yvette_strip_static.png">
+  <img src="docs/yvette_strip.webp" width="100%" alt="熊熊曲奇伊薇特键盘桌宠 · 全息控制台、24三角局部网格柔性双臂、独立晃耳与动态表情">
 </picture>
 </p>
 </details>
 
-<details>
+<details open>
 <summary><strong>🍋 内置角色：夏日柠檬汐（Cielle）实时演示</strong></summary>
 <p align="center">
 <picture>
-  <source media="(prefers-reduced-motion: reduce)" srcset="docs/preview_showcase.png">
-  <img src="docs/cover.webp" width="100%" alt="夏日柠檬汐键盘桌宠 · 6套手绘动态表情、全局键鼠实时同步、组合键气泡与双臂2D IK零穿模">
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/cielle_strip_static.png">
+  <img src="docs/cielle_strip.webp" width="100%" alt="夏日柠檬汐键盘桌宠 · 柠檬苏打桌垫、太阳镜弹性微晃、瀑布大哭与动态表情">
 </picture>
 </p>
 </details>
