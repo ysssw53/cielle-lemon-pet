@@ -153,5 +153,5 @@ ysssw53/cielle-lemon-pet
 ---
 
 <p align="center">
-  <a href="BUILD.md">源码构建与打包</a> · <a href="docs/MAKING_OF.md">0 Live2D 制作拆解</a> · <a href="docs/ARM_RIGGING_AND_PITFALLS.md">手臂柔性弯曲与避坑手册</a> · <a href="AGENTS.md">Agent 定制指南</a> · <a href="LICENSE">许可声明</a>
+  <a href="BUILD.md">源码构建与打包</a> · <a href="docs/NEW_CHARACTER_PROMPT_KIT.md">Google Flow 生图拆图教程</a> · <a href="docs/ARM_RIGGING_AND_PITFALLS.md">手臂骨骼与踩坑日志</a> · <a href="tools/qa_bug_check.py">穿模自检脚本</a> · <a href="docs/MAKING_OF.md">0 Live2D 制作拆解</a> · <a href="AGENTS.md">Agent 定制指南</a> · <a href="LICENSE">许可声明</a>
 </p>

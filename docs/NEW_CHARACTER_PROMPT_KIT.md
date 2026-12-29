@@ -1,7 +1,20 @@
 # StrinovaPet 新角色标准化出图与制作 SOP（Google Flow Prompt Kit）
 
-> 沉淀自「柠檬汁汐汐」与「熊熊曲奇伊薇特」两次实战踩坑经验。
-> 核心原则：**源头一次画对，后期少修 2 小时；手臂绝不硬切袖口，交给 v2.1 引擎的连续弯曲 / 网格蒙皮自动驱动。**
+> 沉淀自「夏日柠檬汐」「熊熊曲奇伊薇特」与「晴霄涡灵·忧雾（蜗蜗，46 分钟最速传说）」三次实战踩坑经验。
+> 核心原则：**源头一次画对，后期少修 2 小时；手臂绝不硬切袖口，交给 v2.2 引擎的连续弯曲 / 局部 24 三角网格蒙皮自动驱动。**
+
+---
+
+## 零、用 Google Flow 免费额度生图与拆图（零成本实操）
+
+推荐直接在 **[Google Flow](https://flow.google.com/)** 完成全部主图生成与 1:1 分层拆图：
+
+- **免费额度**：标准 Google 账号（支持地区、满 18 岁）每天自带 **50 个免费额度**（当日重置不累计），Pro 会员另有每月 1,000 点数，且**普通静态生图 / 改图目前基本不扣视频点数**，非常适合拿来画 Q 版主图与逐层剥离。
+- **最省时间工作流（实测 45 分钟从零做完一只完整新角色）**：
+  1. **抽 1 张完美 `master.png`（1024×1024 纯白底）**：先上传角色三视图/立绘，定好画风、桌面高度、4 排紧凑键盘与双臂姿态；局部小元素（如挂坠、桌边小宠）若没抽中，只需单抽局部覆盖即可，无需整张重来。
+  2. **1:1 像素锁定逐层剥离（严禁 2×2 四宫格！）**：每一步只上传 `master.png`，要求 `STRICT 1:1 PIXEL-LOCKED ERASURE (DO NOT zoom in, DO NOT enlarge, exact same 1024x1024 coordinates)`，把不需要的部分擦成透明或纯绿/纯白。
+  3. **左右对称部件合并抽 + 右手自动镜像**：眼白、瞳孔、睫毛、眉毛、双耳/触角都「原地左右一起留在一张图里」，本地脚本 1 秒按中线切左右；右手敲键臂直接把左手 `07_arm_mouse.png` 水平翻转对齐，省近一半抽卡次数且 100% 对称。
+  4. **自动穿模自检**：素材放进 `characters/<角色ID>/` 后立刻跑 `python tools/qa_bug_check.py --character <角色ID>`，确保 `FAIL=0, WARN=0` 再打包。
 
 ---
 
@@ -107,7 +120,7 @@ Do NOT draw head, hair, body, or desk — ONLY the facial features in exact matc
 
 ```powershell
 # 进入引擎目录
-cd "C:\Users\ikun\Desktop\gemini哈基米专用\图片\bongocat\StrinovaPet_Engine"
+cd StrinovaPet_Engine
 
 # 第 1 步：初始化角色目录骨架（可选，也可手动建目录）
 python tools/new_character.py --id my_new_char --name "新角色展示名"
@@ -115,23 +128,36 @@ python tools/new_character.py --id my_new_char --name "新角色展示名"
 # 第 2 步：启动可视化打点工具 Rig Studio（点肩膀/手心 + 框选键盘四角自动生成 26 键位）
 python tools/rig_studio.py --character my_new_char
 
-# 第 3 步：一键生成 3x3 400% 显微质检图（自动验收最左/最右/A/G/1 键和全部表情）
+# 第 3 步：运行自动穿模与素材 Bug 自检（自动写入 qa_bug_report.log）
+python tools/qa_bug_check.py --character my_new_char
+
+# 第 4 步：一键生成 3x3 400% 显微质检图（自动验收最左/最右/A/G/1 键和全部表情）
 python pet_engine.py --character my_new_char --qa-sheet videos/qa_my_new_char.png
 
-# 第 4 步：一键渲染 1080P60 主题宣传视频 + GitHub <9MB 动图封面
+# 第 5 步：一键渲染 1080P60 主题宣传视频 + GitHub 动图封面
 python tools/render_showcase.py --character my_new_char --with-webp
 
-# 第 5 步：一键打包！
-# 5a) 仅打包 ~10MB 轻量角色扩展包（用户右键菜单「导入角色扩展包」即插即用）
+# 第 6 步：一键打包！
+# 6a) 仅打包轻量角色扩展包（老玩家右键菜单「导入轻量角色扩展包」即插即用）
 python tools/build_release.py --char-pack my_new_char
 
-# 5b) 全量编译独立 EXE + 自动冒烟验收 + 输出免密 & 加密压缩包
-python tools/build_release.py --full --password "是邦布特调哦"
+# 6b) 全量编译独立 EXE + 自动冒烟验收（可用 --chars 指定白名单角色，避免误打本地测试角色）
+python tools/build_release.py --full --default-char my_new_char --chars "cielle_lemon,yvette_cookie,yvette_cookie_trimesh,snail_wowo"
 ```
 
 ---
 
 ## 五、手臂模式选择建议（`character.json`）
 
-- **`"bend_arm": true`（默认推荐）**：14 切片 C¹ 连续弯曲，像橡皮泥/Live2D 一样顺滑跟随肩膀，绝不断裂、无色差，最适合泡泡袖/宽松针织袖。
-- **`"mesh_arm": true`（v2.1 新增进阶模式）**：双骨骼（肩-肘-腕）线性混合四边形网格蒙皮，自带 35% 阻尼切线截面旋转，适合长袖或需要更强“肘部自然微弯”立体感的角色。切换后用 `--qa-sheet` 放大 400% 对比选出最佳效果即可！
+- **`"tri_mesh_arm": true, "tri_grid": [6, 2]`（v2.2 推荐 · 忧雾蜗蜗 & 小熊网格版同款）**：纯 CPU 局部 24 块三角网格肘部蒙皮（0% GPU、约 1ms/帧、完全兼容 Windows 透明无边框窗口），整条前臂从手肘自然摆动，零断层、零双层花边。
+- **`"bend_arm": true`（经典模式）**：14 切片 C¹ 连续弯曲，适合泡泡袖/宽松针织袖。
+- **`"mesh_arm": true`（进阶四边形网格）**：双骨骼线性混合蒙皮，自带 35% 阻尼切线截面旋转。
+
+---
+
+## 六、忧雾（蜗蜗）实战新增 4 条必看避坑
+
+1. **深色桌面抠图「去白毛边（Color Decontamination）」**：从纯白底主图抠小物件（如桌边小蜗牛/吉祥物）时，不要只靠阈值 `>240` 泛洪删白，否则拖到黑色壁纸上边缘会有一圈锯齿白毛边！务必对最外 2 像素抗锯齿边缘按深色描边做**白底反混色去污**，黑白底才能同样丝滑。
+2. **去掉下眼睑静态横线（防活眼追鼠重影）**：拆分 `15_eye_l_lash.png` / `16_eye_r_lash.png` 时，如果 AI 在下眼眶正下方画了一条棕色弧线，眼球向下看时瞳孔下缘会与它撞成奇怪的双层重线。**只保留上睫毛 + 眼尾 1~2 颗小点点**（参考小熊伊薇特），活眼追鼠标最自然清爽。
+3. **红温蒸汽云 & `💢` 青筋尺寸控制**：AI 直出的蒸汽云和青筋往往偏大（容易盖住发夹或兜帽）。建议把左右喷气云缩到约 `70×60 px` 贴着腮帮子外侧，红温 `💢` 缩到约 `75×75 px` 放在刘海空白处，完美避开发饰。
+4. **脸红红晕内缩裁剪**：对 `expr_blush_parts.png` / `expr_hongwen_parts.png` 用脸底 `10_face.png` 腐蚀内缩约 `9px` 做软遮罩裁剪，可 100% 杜绝红晕溢出盖住脸颊深色描边线。
